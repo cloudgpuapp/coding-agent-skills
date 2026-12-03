@@ -93,9 +93,25 @@ def same_path(path: Path) -> str:
     return path_key(path)
 
 
+def _logical_cwd() -> str:
+    """The shell's `$PWD` when it is absolute and names the same directory as `os.getcwd()`, else `os.getcwd()`."""
+    cwd = os.getcwd()  # noqa: PTH109
+    pwd = os.environ.get("PWD")
+    if pwd and os.path.isabs(pwd):
+        try:
+            if os.path.samefile(pwd, cwd):
+                return pwd
+        except OSError:
+            pass
+    return cwd
+
+
 def lexical_absolute(path: str | Path) -> Path:
-    """`path` made absolute against the working directory and normalized without reaching the file system."""
-    return Path(os.path.abspath(path))  # noqa: PTH100 - Path.resolve reaches the file system, which this must not
+    """`path` made absolute against the logical working directory (`$PWD` when it names `cwd`) and normalized."""
+    raw = os.fspath(path)
+    if not os.path.isabs(raw):
+        return Path(os.path.normpath(os.path.join(_logical_cwd(), raw)))  # noqa: PTH118
+    return Path(os.path.abspath(raw))  # noqa: PTH100 - Path.resolve reaches the file system, which this must not
 
 
 def project_path(project_dir: Path, include: str) -> Path:
